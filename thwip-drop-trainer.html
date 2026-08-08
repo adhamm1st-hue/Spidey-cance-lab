@@ -1,0 +1,526 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spidey Cancel Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#080B14; --panel:#111726; --panel2:#182036; --line:#243149;
+  --web:#E8ECF7; --dim:#7C8AA8; --red:#E62429;
+  --green:#3DF07A; --early:#4CC9F0; --late:#FFB03A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:
+    radial-gradient(880px 560px at 82% -10%, rgba(230,36,41,.13), transparent 62%),
+    radial-gradient(680px 480px at 4% 110%, rgba(76,201,240,.08), transparent 60%),
+    var(--ink);
+  color:var(--web);font-family:'Chakra Petch',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;padding:20px 16px 60px;user-select:none;
+}
+.wrap{max-width:960px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:clamp(22px,4.6vw,32px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.05}
+h1 em{font-style:normal;color:var(--red)}
+.tag{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.19em;color:var(--dim);text-transform:uppercase;margin-top:7px}
+select{background:var(--panel);border:1px solid var(--line);color:var(--web);padding:10px 12px;border-radius:3px;font-family:inherit;font-size:13px;min-width:260px}
+select:focus-visible,button:focus-visible,.bind:focus-visible,input:focus-visible{outline:2px solid var(--early);outline-offset:2px}
+
+.stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;touch-action:manipulation}
+.stage::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.45;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:36px 36px;mask-image:radial-gradient(circle at 50% 50%,#000 14%,transparent 78%)}
+svg#path{display:block;width:100%;height:auto}
+.verdict{position:absolute;left:0;right:0;top:30%;text-align:center;pointer-events:none;transform:translateY(-50%)}
+.vbig{font-size:clamp(24px,5.6vw,44px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1;opacity:0}
+.vsub{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.13em;color:var(--dim);margin-top:8px;opacity:0;text-transform:uppercase}
+.verdict.show .vbig,.verdict.show .vsub{opacity:1}
+.verdict.show .vbig{animation:pop .2s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.84)}to{transform:scale(1)}}
+.flash{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen}
+.flash.go{animation:fl .32s ease-out}
+@keyframes fl{0%{opacity:.5}100%{opacity:0}}
+.prompt{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-family:'JetBrains Mono',monospace;
+  font-size:11px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+
+.chain{display:grid;gap:8px;margin-top:12px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:11px 12px 12px;transition:border-color .12s,background .12s}
+.step.live{border-color:var(--red);background:var(--panel2)}
+.step.hit{border-color:var(--green)}
+.step.bad{border-color:var(--red)}
+.step .n{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.15em;color:var(--dim)}
+.step .nm{font-size:13px;font-weight:600;margin-top:4px;line-height:1.2}
+.step .bind{margin-top:9px;display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10.5px;
+  background:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 8px;cursor:pointer;color:var(--web)}
+.step .bind:hover{border-color:var(--early);color:var(--early)}
+.step .gap{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--dim);margin-top:8px;letter-spacing:.09em}
+
+.readout{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px 16px}
+.readout h2{font-size:10.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+.link{margin-bottom:14px}.link:last-child{margin-bottom:0}
+.linkhead{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:11px;margin-bottom:5px}
+.linkhead .lbl{color:var(--web)}.linkhead .st{color:var(--dim)}
+.plot{position:relative;height:22px;background:rgba(255,255,255,.025);border-radius:2px;overflow:hidden}
+.zone{position:absolute;top:0;bottom:0}
+.zone.g{background:rgba(76,201,240,.1)}.zone.p{background:rgba(61,240,122,.15)}
+.axis{position:absolute;top:0;bottom:0;width:1px;left:50%;background:#3A4A6B}
+.dot{position:absolute;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%)}
+.advice{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--dim);margin-top:5px}
+.advice b{color:var(--web)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:11px 12px}
+.stat .k{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.stat .v{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;margin-top:5px;line-height:1}
+.bar{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap;align-items:center}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:11px 18px;color:var(--web);
+  font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+button:hover{background:#22304E;border-color:#3B4F76}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.pri:hover{background:#FF3D42}
+.chk{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;cursor:pointer}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--red);cursor:pointer}
+details{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+summary{padding:13px 16px;cursor:pointer;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'+ ';color:var(--red)}
+details[open] summary::before{content:'– '}
+.body{padding:6px 16px 18px;border-top:1px solid var(--line)}
+.note{font-size:13px;line-height:1.62;color:var(--dim);margin:13px 0}
+.note strong{color:var(--web);font-weight:600}
+.row{display:flex;align-items:center;gap:14px;margin:11px 0;flex-wrap:wrap}
+.row label{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.11em;color:var(--dim);text-transform:uppercase;width:200px}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--red)}
+.val{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;width:96px;text-align:right}
+@media(max-width:660px){.stats{grid-template-columns:repeat(2,1fr)}.row label{width:100%}.val{width:auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Spidey <em>Cancel</em> Lab</h1>
+    <div class="tag">from the animation-cancel guide · roll trainer + touchdown read</div>
+  </div>
+  <select id="drill" aria-label="Drill"></select>
+</header>
+
+<div class="stage" id="stage">
+  <svg id="path" viewBox="0 0 900 320" role="img" aria-label="Trajectory">
+    <line id="groundLn" x1="30" y1="252" x2="870" y2="252" stroke="#2E3B58" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="36" y="269" fill="#556A8F" font-size="10" font-family="JetBrains Mono, monospace" letter-spacing="2">GROUND</text>
+    <path id="ghost" fill="none" stroke="#1E2942" stroke-width="2"/>
+    <path id="bandG" fill="none" stroke="#4CC9F0" stroke-opacity=".22" stroke-width="13" stroke-linecap="round"/>
+    <path id="bandP" fill="none" stroke="#3DF07A" stroke-opacity=".42" stroke-width="13" stroke-linecap="round"/>
+    <g id="rollTicks"></g>
+    <circle id="halo" r="22" fill="#E62429" opacity="0"/>
+    <circle id="mark" r="8" fill="#E62429" stroke="#E8ECF7" stroke-width="1.6"/>
+  </svg>
+  <div class="flash" id="flash"></div>
+  <div class="verdict" id="verdict"><div class="vbig" id="vbig"></div><div class="vsub" id="vsub"></div></div>
+  <div class="prompt" id="prompt">Press start</div>
+</div>
+
+<div class="chain" id="chain"></div>
+
+<div class="readout"><h2 id="rdhead">Per-link timing</h2><div id="links"></div></div>
+
+<div class="stats">
+  <div class="stat"><div class="k">Clean streak</div><div class="v" id="s_streak">0</div></div>
+  <div class="stat"><div class="k">Best</div><div class="v" id="s_best">0</div></div>
+  <div class="stat"><div class="k">Completion</div><div class="v" id="s_comp">—</div></div>
+  <div class="stat"><div class="k">Reps</div><div class="v" id="s_reps">0</div></div>
+</div>
+
+<div class="bar">
+  <button class="pri" id="btnStart">Start</button>
+  <button id="btnReset">Reset stats</button>
+  <label class="chk"><input type="checkbox" id="loop" checked> Auto-repeat</label>
+  <label class="chk"><input type="checkbox" id="snd" checked> Sound</label>
+</div>
+
+<details>
+  <summary>Tune</summary>
+  <div class="body">
+    <p class="note" id="tunenote"></p>
+    <div class="row"><label for="rollT">Roll gap target</label><input type="range" id="rollT" min="6" max="30" value="18"><div class="val" id="v_rollT">18 f</div></div>
+    <div class="row"><label for="perf">Perfect window</label><input type="range" id="perf" min="1" max="12" value="4"><div class="val" id="v_perf">±4 f</div></div>
+    <div class="row"><label for="good">Good window</label><input type="range" id="good" min="2" max="24" value="9"><div class="val" id="v_good">±9 f</div></div>
+    <div class="row"><label for="holdMin">Min LMB hold</label><input type="range" id="holdMin" min="100" max="900" step="50" value="400"><div class="val" id="v_holdMin">400 ms</div></div>
+    <div class="row"><label for="fps">Frame rate</label><input type="range" id="fps" min="30" max="240" step="30" value="60"><div class="val" id="v_fps">60 fps</div></div>
+  </div>
+</details>
+
+<details>
+  <summary>What the guide actually says</summary>
+  <div class="body">
+    <p class="note"><strong>Settings: auto-swing off, hold-to-swing on.</strong> The guide opens with this — the cancel doesn't exist without it.</p>
+    <p class="note"><strong>Why this works:</strong> the overhead smash normally requires a double jump or being high in the air. The 4-step cancel tricks it out at ground level — Shift, Space, RMB, then hold LMB, rolled quickly in that order. In the creator's own real-speed rep the inputs land about 300ms apart, which is the 18-frame default here.</p>
+    <p class="note"><strong>LMB is a hold, not a tap.</strong> The smash is held out of the roll. The trainer fails a tapped LMB by name so the habit never forms.</p>
+    <p class="note"><strong>3-step variant:</strong> Shift, Space, hold LMB — but aimed slightly up at a wall like a swing, no cluster. Situational; drill 2.</p>
+    <p class="note"><strong>The uppercut extension is where reading beats rhythm:</strong> after F + Shift + RMB + hold LMB, you jump again <em>before your feet touch the floor</em> to earn a second smash. That window depends on fall height, so drill 3 randomizes the fall and makes you read the touchdown — jump early and the input's wasted, late and you're grounded.</p>
+  </div>
+</details>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ================= drills ================= */
+const B = { shift:{t:'key',c:'ShiftLeft'}, space:{t:'key',c:'Space'}, rmb:{t:'mouse',c:2}, lmb:{t:'mouse',c:0}, f:{t:'key',c:'KeyF'} };
+const DRILLS = [
+  { name:'4-step ground cancel — Shift·Space·RMB·hold LMB', mode:'roll',
+    steps:[ {nm:'Web-Zip',bind:B.shift}, {nm:'Jump',bind:B.space}, {nm:'Web-Cluster',bind:B.rmb}, {nm:'Overhead smash',bind:B.lmb,hold:true} ] },
+  { name:'3-step swing cancel — Shift·Space·hold LMB', mode:'roll',
+    steps:[ {nm:'Web-Swing (aim up)',bind:B.shift}, {nm:'Jump',bind:B.space}, {nm:'Overhead smash',bind:B.lmb,hold:true} ] },
+  { name:'Uppercut extension — re-jump before touchdown', mode:'read',
+    steps:[ {nm:'Smash launch',bind:B.lmb,hold:true}, {nm:'Re-jump (before feet touch)',bind:B.space}, {nm:'Second smash',bind:B.lmb,hold:true} ] },
+];
+
+const S = {
+  d:0, phase:'idle', i:0, t0:0, target:0, raf:0, armAt:0,
+  fps:60, rollT:18, perfF:4, goodF:9, holdMin:400,
+  loop:true, sound:true,
+  reps:0, clean:0, streak:0, best:0,
+  gaps:{}, reads:[], holdDown:0, holdStep:-1, pendingClean:false,
+  fallDur:0, rebinding:-1
+};
+const fMs=()=>1000/S.fps, perfMs=()=>S.perfF*fMs(), goodMs=()=>S.goodF*fMs();
+const dr=()=>DRILLS[S.d], st=i=>dr().steps[i];
+
+/* ================= audio ================= */
+let AC=null;
+function beep(f,d,type,v){
+  if(!S.sound)return;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended')AC.resume();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'square';o.frequency.value=f;
+    g.gain.setValueAtTime(v||.06,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
+    o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);
+  }catch(e){}
+}
+
+/* ================= geometry ================= */
+const GY=252;
+function rollPath(){ // small hop off the ground: up and over, smash mid-hop
+  return { segs:[
+    {a:[140,GY],c:[240,150],b:[360,120]},   // hop rise
+    {a:[360,120],c:[470,96],b:[560,110]},   // float — smash comes out here
+    {a:[560,110],c:[680,170],b:[790,GY]},   // smash carries down
+  ]};
+}
+function readPath(){ // falling from a smash, re-jump at the ground, second pop
+  return { segs:[
+    {a:[110,60],c:[220,140],b:[340,GY-4]},  // the fall (randomized duration)
+    {a:[340,GY-4],c:[470,60],b:[600,96]},   // re-jump pop
+    {a:[600,96],c:[720,160],b:[830,GY]},    // second smash down
+  ]};
+}
+let PATH=null, flat=[];
+const SAMP=50;
+function buildPath(){
+  PATH=(dr().mode==='roll'?rollPath():readPath());
+  flat=[];
+  PATH.segs.forEach(s=>{
+    for(let i=0;i<=SAMP;i++){
+      const t=i/SAMP,u=1-t;
+      flat.push([u*u*s.a[0]+2*u*t*s.c[0]+t*t*s.b[0], u*u*s.a[1]+2*u*t*s.c[1]+t*t*s.b[1]]);
+    }
+  });
+  $('ghost').setAttribute('d', flat.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '));
+  $('bandG').setAttribute('d',''); $('bandP').setAttribute('d','');
+}
+function ptAt(p){ // p in 0..1 over whole path
+  const g=Math.max(0,Math.min(flat.length-1,p*(flat.length-1)));
+  const i=Math.floor(g),f=g-i,A=flat[i],Bp=flat[Math.min(flat.length-1,i+1)];
+  return [A[0]+(Bp[0]-A[0])*f, A[1]+(Bp[1]-A[1])*f];
+}
+function setMark(p){
+  const q=ptAt(p);
+  $('mark').setAttribute('cx',q[0]);$('mark').setAttribute('cy',q[1]);
+  $('halo').setAttribute('cx',q[0]);$('halo').setAttribute('cy',q[1]);
+}
+function bandAt(pc,halfFrac){
+  const o=[];for(let k=-12;k<=12;k++)o.push(ptAt(Math.max(0,Math.min(1,pc+halfFrac*k/12))));
+  return o.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+}
+
+/* ================= bindings + chain ================= */
+const bindName=b=>b.t==='mouse'?(['LMB','MMB','RMB'][b.c]||'M'+b.c):(b.c==='Space'?'SPACE':b.c.replace(/^(Key|Digit)/,'').replace('Left',' L').replace('Right',' R').toUpperCase());
+const same=(b,e)=>e.t===b.t&&e.c===b.c;
+function drawChain(){
+  const box=$('chain'); box.style.gridTemplateColumns='repeat('+dr().steps.length+',1fr)';
+  box.innerHTML='';
+  dr().steps.forEach((s,i)=>{
+    const el=document.createElement('div');el.className='step';el.id='step'+i;
+    let gapTxt;
+    if(dr().mode==='roll') gapTxt = i===0?'starts rep':'+'+S.rollT+'f roll ('+Math.round(S.rollT*fMs())+'ms)';
+    else gapTxt = i===0?'starts rep · fall varies':(i===1?'read the touchdown':'+12f after jump');
+    el.innerHTML='<div class="n">'+(i+1)+' / '+dr().steps.length+'</div><div class="nm">'+s.nm+(s.hold?' <span style="color:var(--late)">HOLD</span>':'')+'</div>'+
+      '<button class="bind" data-i="'+i+'">'+(S.rebinding===i?'press…':bindName(s.bind))+'</button>'+
+      '<div class="gap">'+gapTxt+'</div>';
+    box.appendChild(el);
+  });
+  box.querySelectorAll('.bind').forEach(b=>{b.onclick=ev=>{ev.stopPropagation();S.rebinding=+b.dataset.i;stop();drawChain();};});
+}
+function markStep(i,cls){const e=$('step'+i);if(e){e.classList.remove('live','hit','bad');if(cls)e.classList.add(cls);}}
+function clearSteps(){dr().steps.forEach((_,i)=>markStep(i,null));}
+
+/* ================= rep flow ================= */
+function startRep(){
+  S.phase='arm';S.i=0;S.pendingClean=false;S.holdStep=-1;clearSteps();hideV();
+  buildPath();setMark(0);$('halo').setAttribute('opacity',0);
+  $('prompt').textContent='ready…';
+  S.armAt=performance.now()+420+Math.random()*900;
+  tick();
+}
+function cue(){
+  S.phase='cue';markStep(0,'live');
+  $('prompt').textContent=st(0).nm.toUpperCase()+' — '+bindName(st(0).bind)+(st(0).hold?' (HOLD)':'');
+  beep(880,.05,'square',.05);
+}
+function begin(now){
+  markStep(0,'hit');S.i=1;markStep(1,'live');S.t0=now;
+  if(dr().mode==='roll'){
+    S.target=now+S.rollT*fMs();
+  } else {
+    S.fallDur=(500+Math.random()*600);          // randomized fall
+    S.target=now+S.fallDur-4*fMs();             // jump just before touchdown
+    $('bandG').setAttribute('d',bandAt((S.fallDur-4*fMs())/S.fallDur/3,goodMs()/S.fallDur/3));
+    $('bandP').setAttribute('d',bandAt((S.fallDur-4*fMs())/S.fallDur/3,perfMs()/S.fallDur/3));
+  }
+  $('prompt').textContent=st(1).nm.toUpperCase()+' — '+bindName(st(1).bind)+(st(1).hold?' (HOLD)':'');
+  S.phase='run';
+}
+function nextLink(now){
+  markStep(S.i,'hit');
+  if(S.i>=dr().steps.length-1){ maybeFinish(); return; }
+  S.i++;markStep(S.i,'live');S.t0=now;
+  S.target=now+(dr().mode==='roll'?S.rollT:12)*fMs();
+  $('prompt').textContent=st(S.i).nm.toUpperCase()+' — '+bindName(st(S.i).bind)+(st(S.i).hold?' (HOLD)':'');
+}
+function tick(){
+  S.raf=requestAnimationFrame(tick);
+  const now=performance.now();
+  if(S.phase==='arm'){if(now>=S.armAt)cue();return;}
+  if(S.phase!=='run')return;
+  const el=now-S.t0;
+  if(dr().mode==='roll'){
+    const total=dr().steps.length*S.rollT*fMs()+300;
+    setMark(Math.min(1,(S.i-1)/(dr().steps.length-1)+(el/(S.rollT*fMs()))/(dr().steps.length-1)*0.9));
+  } else {
+    if(S.i===1) setMark(Math.min(1/3,el/S.fallDur/3));
+    else setMark(1/3+Math.min(2/3,(el/500)*2/3));
+  }
+  $('halo').setAttribute('opacity',Math.abs(now-S.target)<goodMs()?.8:0);
+  if(el>((dr().mode==='roll'?S.rollT:(S.i===1?S.fallDur/fMs():12))*fMs()+goodMs()+280)) judge(null,null);
+}
+
+/* ================= input ================= */
+function keyOf(e){return{t:'key',c:e.code}}
+function input(e,isDown){
+  if(S.rebinding>=0&&isDown){st(S.rebinding).bind=e;S.rebinding=-1;drawChain();return;}
+  if(!isDown){ // release — only matters for hold checks
+    if(S.holdStep>=0&&same(st(S.holdStep).bind,e)){
+      const held=performance.now()-S.holdDown;
+      const idx=S.holdStep;S.holdStep=-1;
+      if(held<S.holdMin){
+        markStep(idx,'bad');
+        show('Tapped','hold LMB — smash needs '+S.holdMin+'ms+, held '+Math.round(held)+'ms','var(--late)');
+        beep(200,.15,'sawtooth',.05);
+        if(S.phase==='hold-wait'){finish(false);}
+        else S.pendingClean=false;
+      } else if(S.phase==='hold-wait'){finish(S.pendingClean);}
+    }
+    return;
+  }
+  if(S.phase==='arm'){cancelAnimationFrame(S.raf);S.phase='done';show('False start','input before the cue','var(--early)');beep(150,.18,'sawtooth',.06);finish(false);return;}
+  if(S.phase==='cue'){
+    if(same(st(0).bind,e)){
+      if(st(0).hold){S.holdStep=0;S.holdDown=performance.now();}
+      begin(performance.now());
+    } else wrong(0,e);
+    return;
+  }
+  if(S.phase!=='run')return;
+  // order check: pressing a LATER step's bind now = out of order, name it
+  for(let k=S.i+1;k<dr().steps.length;k++){
+    if(same(st(k).bind,e)){
+      cancelAnimationFrame(S.raf);markStep(S.i,'bad');
+      show('Out of order',st(k).nm+' before '+st(S.i).nm+' — the roll is strict','var(--red)');
+      beep(140,.2,'sawtooth',.06);finish(false);return;
+    }
+  }
+  if(!same(st(S.i).bind,e)){wrong(S.i,e);return;}
+  if(st(S.i).hold){S.holdStep=S.i;S.holdDown=performance.now();}
+  judge(performance.now(),e);
+}
+function wrong(i,e){
+  cancelAnimationFrame(S.raf);markStep(i,'bad');
+  show('Wrong input','expected '+bindName(st(i).bind)+' for '+st(i).nm,'var(--red)');
+  beep(140,.18,'sawtooth',.05);finish(false);
+}
+
+/* ================= judging ================= */
+function judge(t){
+  const li=S.i;
+  if(t===null){
+    cancelAnimationFrame(S.raf);markStep(li,'bad');
+    show('Dropped',st(li).nm+' · no input','var(--red)');
+    beep(120,.22,'sawtooth',.06);finish(false);return;
+  }
+  const dd=t-S.target,a=Math.abs(dd),df=dd/fMs();
+  const key=S.d+':'+li;
+  (S.gaps[key]=S.gaps[key]||[]).push(dd);
+  if(S.gaps[key].length>18)S.gaps[key].shift();
+  const txt=Math.abs(df).toFixed(1)+'f '+(dd<0?'early':'late');
+  const isRead=dr().mode==='read'&&li===1;
+
+  if(a<=perfMs()){
+    flash('rgba(61,240,122,.5)');
+    show('Perfect',st(li).nm+' · '+txt,'var(--green)');
+    beep(1320,.07,'square',.06);
+    S.pendingClean=(li===dr().steps.length-1);
+    paintLinks();advance(t);return;
+  }
+  if(a<=goodMs()){
+    show('Good',st(li).nm+' · '+txt,dd<0?'var(--early)':'var(--late)');
+    beep(660,.08,'triangle',.05);
+    paintLinks();advance(t);return;
+  }
+  cancelAnimationFrame(S.raf);markStep(li,'bad');
+  if(isRead) show(dd<0?'Jumped early':'Grounded',(dd<0?'input wasted mid-air · ':'feet touched first · ')+txt,'var(--red)');
+  else show(dd<0?'Early':'Too slow',(dd>0?'roll broke — animation completed · ':'')+txt,'var(--red)');
+  beep(150,.2,'sawtooth',.06);paintLinks();finish(false);
+}
+function advance(t){
+  if(S.i>=dr().steps.length-1){
+    // last step done; if it's a hold, wait for release before scoring the rep
+    markStep(S.i,'hit');
+    if(S.holdStep===S.i){S.phase='hold-wait';cancelAnimationFrame(S.raf);
+      $('prompt').textContent='HOLD…';
+      // auto-pass hold after holdMin if still held
+      setTimeout(()=>{if(S.phase==='hold-wait'&&S.holdStep>=0){S.holdStep=-1;finish(S.pendingClean);}},S.holdMin+60);
+    } else finish(S.pendingClean);
+    return;
+  }
+  nextLink(t);
+}
+
+/* ================= scoring ================= */
+function maybeFinish(){finish(S.pendingClean);}
+function finish(clean){
+  if(S.phase==='done')return;
+  S.phase='done';cancelAnimationFrame(S.raf);
+  S.reps++;
+  if(clean){
+    S.clean++;S.streak++;if(S.streak>S.best)S.best=S.streak;
+    flash('rgba(61,240,122,.35)');
+    show('Clean',dr().steps.length+' / '+dr().steps.length+' · smash out','var(--green)');
+    beep(1046,.09,'square',.06);setTimeout(()=>beep(1568,.12,'square',.06),90);
+  } else S.streak=0;
+  paintStats();
+  $('prompt').textContent=S.loop?'next rep…':'press start';
+  if(S.loop)setTimeout(()=>{if(S.phase==='done')startRep();},950);
+}
+
+/* ================= feedback ================= */
+function show(b,s,c){const v=$('verdict');$('vbig').textContent=b;$('vbig').style.color=c;$('vsub').textContent=s;
+  v.classList.remove('show');void v.offsetWidth;v.classList.add('show');}
+function hideV(){$('verdict').classList.remove('show');}
+function flash(c){const f=$('flash');f.style.background=c;f.classList.remove('go');void f.offsetWidth;f.classList.add('go');}
+
+function paintLinks(){
+  const box=$('links');box.innerHTML='';
+  const half=3.2*goodMs();
+  for(let li=1;li<dr().steps.length;li++){
+    const key=S.d+':'+li,arr=S.gaps[key]||[];
+    const name=st(li-1).nm+' → '+st(li).nm;
+    const div=document.createElement('div');div.className='link';
+    const gW=100*goodMs()/half,gL=50-gW/2,pW=100*perfMs()/half,pL=50-pW/2;
+    let stat='—',adv='No data yet.';
+    if(arr.length>=3){
+      const m=arr.reduce((a,b)=>a+b,0)/arr.length;
+      const sd=Math.sqrt(arr.reduce((a,b)=>a+(b-m)*(b-m),0)/arr.length);
+      const pc=Math.round(100*arr.filter(x=>Math.abs(x)<=perfMs()).length/arr.length);
+      stat=pc+'% perfect';
+      const mf=(m/fMs()).toFixed(1),sf=(sd/fMs()).toFixed(1);
+      adv=Math.abs(m)<perfMs()*.6
+        ?(sd>goodMs()*.7?'Centred but scattered (±'+sf+'f) — guessing this link.':'Centred and tight (±'+sf+'f).')
+        :'Bias <b>'+(m>0?'+':'')+mf+'f</b> — go '+(m<0?'later':'earlier')+'.';
+    }
+    div.innerHTML='<div class="linkhead"><span class="lbl">'+name+'</span><span class="st">'+stat+'</span></div>'+
+      '<div class="plot"><div class="zone g" style="left:'+gL+'%;width:'+gW+'%"></div>'+
+      '<div class="zone p" style="left:'+pL+'%;width:'+pW+'%"></div><div class="axis"></div></div>'+
+      '<div class="advice">'+adv+'</div>';
+    box.appendChild(div);
+    const plot=div.querySelector('.plot');
+    arr.forEach((x,i)=>{
+      const el=document.createElement('div');el.className='dot';
+      el.style.left=Math.max(1,Math.min(99,50+50*x/half))+'%';
+      el.style.top=(22+(i%4)*20)+'%';
+      const a=Math.abs(x);
+      el.style.background=a<=perfMs()?'var(--green)':a<=goodMs()?'var(--early)':'var(--red)';
+      el.style.opacity=.4+.6*(i/Math.max(1,arr.length-1));
+      plot.appendChild(el);
+    });
+  }
+}
+function paintStats(){
+  $('s_streak').textContent=S.streak;$('s_best').textContent=S.best;$('s_reps').textContent=S.reps;
+  $('s_comp').textContent=S.reps?Math.round(100*S.clean/S.reps)+'%':'—';
+  $('s_comp').style.color=S.reps&&S.clean/S.reps>.5?'var(--green)':'var(--web)';
+}
+
+/* ================= wiring ================= */
+const sel=$('drill');
+DRILLS.forEach((d,i)=>sel.add(new Option(d.name,i)));
+sel.onchange=()=>{S.d=+sel.value;stop();buildPath();drawChain();paintLinks();tuneNote();};
+function tuneNote(){
+  $('tunenote').innerHTML = dr().mode==='roll'
+    ?'<strong>Roll gap 18f ≈ 300ms — measured off the guide\'s own real-speed rep.</strong> Tighten it as your completion climbs; the pros compress the roll well under this.'
+    :'<strong>The fall length randomizes every rep on purpose</strong> — the guide says to re-jump before your feet touch the floor, and fall height varies in game, so this window must be read, not counted.';
+}
+function stop(){cancelAnimationFrame(S.raf);S.phase='idle';S.i=0;S.holdStep=-1;clearSteps();hideV();setMark(0);
+  $('btnStart').textContent='Start';$('prompt').textContent='Press start';}
+$('btnStart').onclick=()=>{if(S.phase==='idle'||S.phase==='done'){$('btnStart').textContent='Stop';startRep();}else stop();};
+$('btnReset').onclick=()=>{S.reps=S.clean=S.streak=S.best=0;S.gaps={};paintStats();paintLinks();};
+$('loop').onchange=e=>S.loop=e.target.checked;
+$('snd').onchange=e=>S.sound=e.target.checked;
+$('rollT').oninput=e=>{S.rollT=+e.target.value;$('v_rollT').textContent=S.rollT+' f';drawChain();};
+$('perf').oninput=e=>{S.perfF=+e.target.value;if(S.goodF<S.perfF){S.goodF=S.perfF;$('good').value=S.goodF;$('v_good').textContent='±'+S.goodF+' f';}$('v_perf').textContent='±'+S.perfF+' f';paintLinks();};
+$('good').oninput=e=>{S.goodF=Math.max(+e.target.value,S.perfF);$('good').value=S.goodF;$('v_good').textContent='±'+S.goodF+' f';paintLinks();};
+$('holdMin').oninput=e=>{S.holdMin=+e.target.value;$('v_holdMin').textContent=S.holdMin+' ms';};
+$('fps').oninput=e=>{S.fps=+e.target.value;$('v_fps').textContent=S.fps+' fps';drawChain();paintLinks();};
+
+addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  if(e.code==='Enter'&&S.rebinding<0){e.preventDefault();$('btnStart').click();return;}
+  if(['Space','ShiftLeft','ShiftRight','Tab','KeyF'].includes(e.code))e.preventDefault();
+  input({t:'key',c:e.code},true);
+});
+addEventListener('keyup',e=>input({t:'key',c:e.code},false));
+/* mouse + touch are captured WINDOW-wide so the cursor position never matters mid-roll;
+   clicks on actual UI controls are ignored so buttons/sliders still work */
+const isUI = el => !!(el && el.closest && el.closest('button,select,input,summary,label,details,.bind'));
+addEventListener('contextmenu',e=>{ if(!isUI(e.target) || S.rebinding>=0) e.preventDefault(); });
+addEventListener('mousedown',e=>{
+  if(isUI(e.target) && S.rebinding<0) return;   // let UI work, unless a rebind is armed
+  e.preventDefault();
+  input({t:'mouse',c:e.button},true);
+},true);
+addEventListener('mouseup',e=>input({t:'mouse',c:e.button},false),true);
+addEventListener('auxclick',e=>{ if(!isUI(e.target)) e.preventDefault(); });
+addEventListener('touchstart',e=>{
+  if(isUI(e.target)) return;
+  e.preventDefault();
+  input({t:'mouse',c:0},true);
+},{passive:false,capture:true});
+addEventListener('touchend',e=>{ if(!isUI(e.target)) input({t:'mouse',c:0},false); },true);
+
+buildPath();drawChain();paintLinks();paintStats();tuneNote();setMark(0);
+</script>
